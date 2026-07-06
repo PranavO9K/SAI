@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAI Performance Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #0B1F4B;
+    --navy-mid: #1A3A7A;
+    --gold: #C9A84C;
+    --gold-light: #E8C97A;
+    --white: #FFFFFF;
+    --off-white: #F4F6FA;
+    --silver: #8A93A6;
+    --slate: #4A5568;
+    --green: #1A7A4A;
+    --green-light: #22A662;
+    --red: #C0392B;
+    --amber: #D97706;
+    --card: #FFFFFF;
+    --border: #E2E8F0;
+    --sidebar-w: 220px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--off-white);
+    color: var(--slate);
+    min-height: 100vh;
+    display: flex;
+  }
+
+  /* ── SIDEBAR ─────────────────────────────────────── */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: var(--navy);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+
+  .sidebar-logo {
+    padding: 20px 18px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .logo-badge {
+    display: inline-block;
+    background: var(--gold);
+    color: var(--navy);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  .sidebar-logo h2 {
+    color: var(--white);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .sidebar-logo p {
+    color: var(--silver);
+    font-size: 10px;
+    margin-top: 2px;
+  }
+
+  .sidebar-section {
+    padding: 12px 0 4px 18px;
+    color: var(--silver);
+    font-size: 9px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    cursor: pointer;
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    border-radius: 0;
+    transition: all 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+  .nav-item.active {
+    color: var(--gold);
+    background: rgba(201,168,76,0.1);
+    border-left-color: var(--gold);
+    font-weight: 600;
+  }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+  .sidebar-bottom {
+    margin-top: auto;
+    padding: 14px 18px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 10px;
+    color: var(--silver);
+  }
+  .sidebar-bottom strong { color: var(--gold); display: block; margin-bottom: 2px; }
+
+  /* ── MAIN CONTENT ─────────────────────────────────── */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .page-title { font-size: 16px; font-weight: 700; color: var(--navy); }
+  .breadcrumb { font-size: 11px; color: var(--silver); }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .alert-bell {
+    position: relative;
+    cursor: pointer;
+    font-size: 18px;
+    color: var(--slate);
+  }
+  .alert-dot {
+    position: absolute; top: -2px; right: -2px;
+    width: 8px; height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    border: 2px solid var(--white);
+  }
+  .user-chip {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--off-white);
+    border-radius: 20px;
+    padding: 4px 12px 4px 4px;
+    cursor: pointer;
+  }
+  .user-avatar {
+    width: 28px; height: 28px;
+    background: var(--navy);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold); font-size: 11px; font-weight: 700;
+  }
+  .user-name { font-size: 12px; font-weight: 600; color: var(--navy); }
+
+  /* CONTENT AREA */
+  .content { padding: 24px 28px; flex: 1; }
+
+  /* SECTION / VIEW PANELS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── CARDS ─────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 18px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--silver);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .card-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1;
+  }
+  .card-sub { font-size: 11px; color: var(--silver); margin-top: 4px; }
+  .card-delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 10px; margin-top: 6px;
+  }
+  .delta-up { background: #D1FAE5; color: var(--green); }
+  .delta-down { background: #FEE2E2; color: var(--red); }
+
+  /* ── GRIDS ─────────────────────────────────── */
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  /* ── STATUS BADGES ─────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-green { background: #D1FAE5; color: #065F46; }
+  .badge-amber { background: #FEF3C7; color: #92400E; }
+  .badge-red   { background: #FEE2E2; color: #991B1B; }
+
+  /* ── CENTRE TABLE ──────────────────────────── */
+  .centre-table { width: 100%; border-collapse: collapse; }
+  .centre-table th {
+    text-align: left; font-size: 10px; font-weight: 700;
+    color: var(--silver); letter-spacing: 1px; text-transform: uppercase;
+    padding: 8px 12px; border-bottom: 2px solid var(--border);
+  }
+  .centre-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .centre-table tr:hover td { background: var(--off-white); cursor: pointer; }
+  .centre-table tr:last-child td { border-bottom: none; }
+
+  .rag-dot {
+    width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+  }
+  .rag-g { background: var(--green-light); }
+  .rag-a { background: var(--amber); }
+  .rag-r { background: var(--red); }
+
+  .rag-bar {
+    display: flex; gap: 2px; align-items: center;
+  }
+  .rag-seg {
+    height: 6px; border-radius: 3px;
+  }
+
+  /* ── PROGRESS BAR ──────────────────────────── */
+  .prog-wrap { background: var(--off-white); border-radius: 6px; height: 7px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 6px; transition: width 0.4s; }
+  .prog-green { background: var(--green-light); }
+  .prog-amber { background: var(--amber); }
+  .prog-red   { background: var(--red); }
+
+  /* ── KPI ROW ───────────────────────────────── */
+  .kpi-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .kpi-row:last-child { border-bottom: none; }
+  .kpi-label { font-size: 12px; color: var(--navy); font-weight: 500; flex: 1; }
+  .kpi-target { font-size: 11px; color: var(--silver); width: 120px; text-align: right; padding-right: 16px; }
+  .kpi-actual { font-size: 13px; font-weight: 700; width: 60px; text-align: right; }
+  .kpi-status { width: 70px; text-align: right; }
+
+  /* ── ALERTS ────────────────────────────────── */
+  .alert-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 10px 12px; border-radius: 8px; margin-bottom: 8px;
+    border-left: 3px solid;
+  }
+  .alert-red { background: #FFF5F5; border-color: var(--red); }
+  .alert-amber { background: #FFFBEB; border-color: var(--amber); }
+  .alert-icon { font-size: 16px; margin-top: 1px; }
+  .alert-text strong { font-size: 12px; color: var(--navy); display: block; }
+  .alert-text span { font-size: 11px; color: var(--silver); }
+
+  /* ── FUNCTION CARDS ────────────────────────── */
+  .fn-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;
+  }
+  .fn-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+  .fn-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.09); transform: translateY(-1px); }
+  .fn-card.selected { border-color: var(--navy); box-shadow: 0 0 0 2px rgba(11,31,75,0.15); }
+  .fn-icon { font-size: 22px; margin-bottom: 8px; }
+  .fn-name { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+  .fn-score { font-size: 22px; font-weight: 700; }
+  .fn-score-green { color: var(--green); }
+  .fn-score-amber { color: var(--amber); }
+  .fn-score-red   { color: var(--red); }
+  .fn-label { font-size: 10px; color: var(--silver); }
+
+  /* ── ATHLETE CARDS ─────────────────────────── */
+  .athlete-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  }
+  .athlete-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+  .athlete-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .athlete-avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: var(--white);
+    flex-shrink: 0;
+  }
+  .athlete-name { font-size: 13px; font-weight: 700; color: var(--navy); }
+  .athlete-sport { font-size: 11px; color: var(--silver); }
+  .athlete-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .athlete-stat-box {
+    background: var(--off-white); border-radius: 7px; padding: 8px 10px;
+  }
+  .athlete-stat-val { font-size: 16px; font-weight: 700; color: var(--navy); }
+  .athlete-stat-lbl { font-size: 9px; color: var(--silver); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── SECTION HEADERS ───────────────────────── */
+  .section-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-hdr h3 { font-size: 15px; font-weight: 700; color: var(--navy); }
+  .section-hdr small { font-size: 11px; color: var(--silver); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: none; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--navy); color: var(--white); }
+  .btn-primary:hover { background: var(--navy-mid); }
+  .btn-outline { background: var(--white); color: var(--navy); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--off-white); }
+  .btn-gold { background: var(--gold); color: var(--navy); }
+  .btn-gold:hover { background: var(--gold-light); }
+
+  /* ── TABS ───────────────────────────────────── */
+  .tab-bar {
+    display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 20px;
+  }
+  .tab {
+    padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+    color: var(--silver); border-bottom: 2px solid transparent; margin-bottom: -2px;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--navy); }
+  .tab.active { color: var(--navy); border-bottom-color: var(--gold); }
+
+  /* ── FILTER BAR ─────────────────────────────── */
+  .filter-bar {
+    display: flex; gap: 10px; align-items: center; margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-label { font-size: 11px; font-weight: 700; color: var(--silver); text-transform: uppercase; letter-spacing: 1px; }
+  .filter-chip {
+    padding: 5px 13px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: var(--white);
+    color: var(--slate); transition: all 0.15s;
+  }
+  .filter-chip:hover { border-color: var(--navy); color: var(--navy); }
+  .filter-chip.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
+
+  .select-input {
+    padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border);
+    font-size: 12px; color: var(--navy); background: var(--white);
+    cursor: pointer;
+  }
+
+  /* ── CHART CONTAINER ─────────────────────────── */
+  .chart-wrap { position: relative; height: 200px; }
+  .chart-wrap-lg { position: relative; height: 260px; }
+
+  /* ── MEDAL TARGET ─────────────────────────── */
+  .medal-banner {
+    background: linear-gradient(135deg, var(--navy) 60%, var(--navy-mid));
+    border-radius: 12px;
+    padding: 20px 24px;
+    color: var(--white);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .medal-banner h3 { font-size: 13px; color: var(--gold); letter-spacing: 1px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+  .medal-banner p { font-size: 26px; font-weight: 700; }
+  .medal-banner small { font-size: 11px; color: rgba(255,255,255,0.6); }
+  .medal-stats { display: flex; gap: 28px; }
+  .medal-stat strong { display: block; font-size: 28px; font-weight: 700; color: var(--gold-light); }
+  .medal-stat span { font-size: 11px; color: rgba(255,255,255,0.6); }
+
+  /* ── TOOLTIP ─────────────────────────────── */
+  .tooltip { position: relative; cursor: help; }
+  .tooltip:hover::after {
+    content: attr(data-tip);
+    position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+    background: var(--navy); color: var(--white); font-size: 10px; padding: 4px 8px;
+    border-radius: 5px; white-space: nowrap; z-index: 200;
+    pointer-events: none;
+  }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+  .text-gold { color: var(--gold); }
+  .text-navy { color: var(--navy); }
+  .text-green { color: var(--green); }
+  .text-red { color: var(--red); }
+  .text-silver { color: var(--silver); }
+  .fw-700 { font-weight: 700; }
+  .fs-11 { font-size: 11px; }
+  .fs-12 { font-size: 12px; }
+  .mt-4 { margin-top: 4px; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .mb-4 { margin-bottom: 4px; }
+
+  /* ── TIMELINE TABLE ─────────────────────── */
+  .tl-row { display: flex; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+  .tl-row:last-child { border-bottom: none; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .tl-label { font-size: 12px; color: var(--slate); flex: 1; }
+  .tl-date { font-size: 11px; color: var(--silver); width: 100px; }
+  .tl-owner { font-size: 11px; color: var(--navy); font-weight: 600; width: 110px; }
+
+  /* scroll sub-content */
+  .scroll-x { overflow-x: auto; }
+  /* ── DATA ENTRY / ROLE / TOAST / RESPONSIVE (v2) ── */
+  .role-banner {
+    background: #FFFBEB;
+    border: 1px solid #F5E0A3;
+    color: #7A5C12;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  body.role-fn .role-banner { display: block; }
+
+  .de-row {
+    display: grid;
+    grid-template-columns: 1fr 90px 130px 110px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .de-row:last-child { border-bottom: none; }
+  .de-head { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--silver); font-weight: 700; border-bottom: 2px solid var(--border); }
+  .de-input {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    width: 100%;
+    background: var(--white);
+  }
+  .de-input[readonly] { background: var(--off-white); color: var(--silver); }
+  .ams-tag {
+    display: inline-block;
+    background: #EAF1FF;
+    color: var(--navy-mid);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    padding: 2px 7px;
+    border-radius: 10px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--navy);
+    color: var(--white);
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all .25s;
+    z-index: 999;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 900px) {
+    :root { --sidebar-w: 64px; }
+    .sidebar-logo h2, .sidebar-logo p, .sidebar-section, .sidebar-bottom, .nav-item span:not(.nav-icon) { display: none; }
+    .nav-item { justify-content: center; padding: 12px 0; }
+    .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr !important; }
+    .topbar { flex-wrap: wrap; gap: 8px; }
+    .de-row { grid-template-columns: 1fr 70px 100px; }
+    .de-row > :nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">QCI · PPID</div>
+    <h2>SAI Performance<br>Management System</h2>
+    <p>Sports Authority of India</p>
+  </div>
+
+  <div class="sidebar-section">Overview</div>
+  <div class="nav-item active" onclick="showView('national')">
+    <span class="nav-icon">🏆</span> National Overview
+  </div>
+  <div class="nav-item" onclick="showView('centres')">
+    <span class="nav-icon">🏟️</span> Centres
+  </div>
+  <div class="nav-item" onclick="showView('athletes')">
+    <span class="nav-icon">🏃</span> Athletes
+  </div>
+
+  <div class="sidebar-section">Functions</div>
+  <div class="nav-item" onclick="showView('functions')">
+    <span class="nav-icon">📊</span> Function KPIs
+  </div>
+  <div class="nav-item" onclick="showView('entry')">
+    <span class="nav-icon">✏️</span> Data Entry
+  </div>
+  <div class="nav-item" onclick="showView('alerts')">
+    <span class="nav-icon">🔔</span> Alerts <span style="margin-left:auto;background:var(--red);color:white;font-size:9px;padding:1px 6px;border-radius:10px;font-weight:700;">5</span>
+  </div>
+
+  <div class="sidebar-section">Planning</div>
+  <div class="nav-item" onclick="showView('timeline')">
+    <span class="nav-icon">📅</span> Implementation
+  </div>
+  <div class="nav-item" onclick="showView('reports')">
+    <span class="nav-icon">📄</span> Reports
+  </div>
+
+  <div class="sidebar-bottom">
+    <strong>Pilot Phase · Q3 2026</strong>
+    3 NCOEs Active · 8 Functions
+  </div>
+</aside>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<main class="main">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="page-title" id="page-title">National Overview</div>
+      <div class="breadcrumb" id="breadcrumb">SAI PMS · Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <select class="select-input" id="role-select" onchange="switchRole(this.value)" title="Demo: view as different roles">
+        <option value="dg">View as: DG · SAI</option>
+        <option value="ch">View as: Centre Head · Bhopal</option>
+        <option value="fn">View as: Mess In-charge · Bhopal</option>
+      </select>
+      <select class="select-input" id="quarter-select" onchange="switchQuarter(this.value)">
+        <option>Q3 2026 (Current)</option>
+        <option>Q2 2026</option>
+        <option>Q1 2026</option>
+      </select>
+      <div class="alert-bell" onclick="showView('alerts')">🔔<div class="alert-dot"></div></div>
+      <div class="user-chip">
+        <div class="user-avatar">DG</div>
+        <span class="user-name">DG · SAI</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- ══════════════════════════════════════════
+         VIEW: NATIONAL OVERVIEW
+    ══════════════════════════════════════════ -->
+    <div class="view active" id="view-national">
+
+      <!-- Medal Target Banner -->
+      <div class="medal-banner">
+        <div>
+          <h3>🏅 2036 Olympic Target</h3>
+          <p>Top 10 Medal Tally</p>
+          <small>Paris 2024 baseline: 71st · 6 medals</small>
+        </div>
+        <div class="medal-stats">
+          <div class="medal-stat">
+            <strong>3,000+</strong>
+            <span>Athletes in TOPS</span>
+          </div>
+          <div class="medal-stat">
+            <strong>23</strong>
+            <span>NCOEs Active</span>
+          </div>
+          <div class="medal-stat">
+            <strong>10 yrs</strong>
+            <span>To 2036</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top KPI Cards -->
+      <div class="grid-4">
+        <div class="card">
+          <div class="card-title">Athletes on Track</div>
+          <div class="card-value">68<span style="font-size:18px;color:var(--silver);">%</span></div>
+          <div class="card-sub">Improving personal bests</div>
+          <div class="card-delta delta-up">↑ +6% vs Q2</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Budget Utilised</div>
+          <div class="card-value">74<span style="font-size:18px;color:var(--silver);">%</span></div>
+          <div class="card-sub">Of Q3 2026 allocation</div>
+          <div class="card-delta delta-up">↑ +34% vs FY22–23</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Talent Conversion</div>
+          <div class="card-value">19<span style="font-size:18px;color:var(--silver);">%</span></div>
+          <div class="card-sub">STC → NCOE (Target: 25%)</div>
+          <div class="card-delta delta-up">↑ +7% vs baseline 12%</div>
+        </div>
+        <div class="card">
+          <div class="card-title">AMS Usage Rate</div>
+          <div class="card-value">72<span style="font-size:18px;color:var(--silver);">%</span></div>
+          <div class="card-sub">Coaches logging weekly</div>
+          <div class="card-delta delta-up">↑ First quarter tracked</div>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-hdr">
+            <h3>Athlete Progression (NCOE Network)</h3>
+            <small>% improving PB · Quarterly</small>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="progressionChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-hdr">
+            <h3>Budget: Allocation vs Athlete-Directed Spend</h3>
+            <small>₹ Crore · FY 2026–27</small>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="budgetChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centre Performance Table -->
+      <div class="card">
+        <div class="section-hdr">
+          <h3>NCOE Performance at a Glance</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline" onclick="showView('centres')">Full Centre View →</button>
+          </div>
+        </div>
+        <div class="scroll-x">
+        <table class="centre-table">
+          <thead>
+            <tr>
+              <th>Centre</th>
+              <th>State</th>
+              <th>Overall RAG</th>
+              <th>Training</th>
+              <th>Mess</th>
+              <th>Hostel</th>
+              <th>Admin</th>
+              <th>Finance</th>
+              <th>Athletes</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr onclick="drillCentre('Gandhinagar')">
+              <td><strong>Gandhinagar NCOE</strong></td>
+              <td>Gujarat 🏙️</td>
+              <td><span class="badge badge-green">● On Track</span></td>
+              <td><span class="rag-dot rag-g"></span> 84%</td>
+              <td><span class="rag-dot rag-g"></span> 91%</td>
+              <td><span class="rag-dot rag-g"></span> 88%</td>
+              <td><span class="rag-dot rag-a"></span> 71%</td>
+              <td><span class="rag-dot rag-g"></span> 82%</td>
+              <td>124</td>
+              <td><button class="btn btn-outline btn-sm" style="padding:4px 10px;font-size:11px;" onclick="drillCentre('Gandhinagar')">View</button></td>
+            </tr>
+            <tr onclick="drillCentre('Bhopal')">
+              <td><strong>Bhopal NCOE</strong></td>
+              <td>MP</td>
+              <td><span class="badge badge-amber">◐ Needs Attention</span></td>
+              <td><span class="rag-dot rag-g"></span> 79%</td>
+              <td><span class="rag-dot rag-a"></span> 64%</td>
+              <td><span class="rag-dot rag-a"></span> 68%</td>
+              <td><span class="rag-dot rag-g"></span> 80%</td>
+              <td><span class="rag-dot rag-a"></span> 69%</td>
+              <td>218</td>
+              <td><button class="btn btn-outline btn-sm" style="padding:4px 10px;font-size:11px;">View</button></td>
+            </tr>
+            <tr onclick="drillCentre('Imphal')">
+              <td><strong>Imphal NCOE</strong></td>
+              <td>Manipur</td>
+              <td><span class="badge badge-amber">◐ Needs Attention</span></td>
+              <td><span class="rag-dot rag-g"></span> 81%</td>
+              <td><span class="rag-dot rag-g"></span> 85%</td>
+              <td><span class="rag-dot rag-r"></span> 52%</td>
+              <td><span class="rag-dot rag-a"></span> 73%</td>
+              <td><span class="rag-dot rag-r"></span> 58%</td>
+              <td>97</td>
+              <td><button class="btn btn-outline btn-sm" style="padding:4px 10px;font-size:11px;">View</button></td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="mt-8 fs-11 text-silver">Pilot phase: 3 NCOEs. National rollout: Month 10. Click any row to view centre detail.</div>
+      </div>
+
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: CENTRES
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-centres">
+      <div class="filter-bar">
+        <span class="filter-label">Centre:</span>
+        <div class="filter-chip active" onclick="selectCentre(this,'Gandhinagar')">Gandhinagar</div>
+        <div class="filter-chip" onclick="selectCentre(this,'Bhopal')">Bhopal</div>
+        <div class="filter-chip" onclick="selectCentre(this,'Imphal')">Imphal</div>
+      </div>
+
+      <div id="centre-detail">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: FUNCTION KPIs
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-functions">
+      <div class="section-hdr">
+        <h3>Function-Level KPIs · Gandhinagar NCOE</h3>
+        <select class="select-input">
+          <option>Gandhinagar NCOE</option>
+          <option>Bhopal NCOE</option>
+          <option>Imphal NCOE</option>
+        </select>
+      </div>
+
+      <div class="fn-grid" id="fn-cards">
+        <!-- Filled by JS -->
+      </div>
+
+      <div class="card" id="fn-detail">
+        <div class="section-hdr">
+          <h3 id="fn-detail-title">Select a function above to view KPIs</h3>
+        </div>
+        <div id="fn-kpi-list">
+          <div style="padding:30px;text-align:center;color:var(--silver);font-size:13px;">
+            Click a function card to view its KPIs
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: ATHLETES
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-athletes">
+      <div class="section-hdr">
+        <h3>Athlete Tracker</h3>
+        <div style="display:flex;gap:8px;">
+          <select class="select-input"><option>All Disciplines</option><option>Athletics</option><option>Wrestling</option><option>Badminton</option><option>Boxing</option><option>Shooting</option></select>
+          <select class="select-input"><option>All Centres</option><option>Gandhinagar</option><option>Bhopal</option><option>Imphal</option></select>
+        </div>
+      </div>
+
+      <div class="athlete-grid" id="athlete-grid">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: ALERTS
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-entry">
+      <div class="role-banner">
+        You are viewing your own function's workspace. Function heads see and enter their data first — leadership sees aggregated scores, not raw entries. Nothing is published without your submission.
+      </div>
+      <div class="section-hdr">
+        <h3>Monthly KPI Data Entry</h3>
+        <div style="display:flex;gap:8px;">
+          <select class="select-input" id="de-centre" onchange="renderEntry()">
+            <option>Bhopal NCOE</option><option>Gandhinagar NCOE</option><option>Imphal NCOE</option>
+          </select>
+          <select class="select-input" id="de-fn" onchange="renderEntry()">
+            <option>Mess</option><option>Training</option><option>Sports Science</option><option>Hostel</option><option>Admin</option><option>Finance</option><option>IT</option><option>Legal</option>
+          </select>
+          <select class="select-input"><option>July 2026</option><option>June 2026</option></select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="de-row de-head">
+          <div>KPI</div><div>Target</div><div>This Month</div><div>Source</div>
+        </div>
+        <div id="de-rows"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
+          <div style="font-size:11px;color:var(--silver);">Fields marked AMS are pulled automatically — no double entry. Manual fields take under 5 minutes per month.</div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" onclick="toast('Draft saved locally')">Save Draft</button>
+            <button class="btn btn-gold" onclick="toast('Submitted ✓ — pending Centre Head sign-off, then visible in leadership view')">Submit for Review</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="section-hdr"><h3>Submission Status — July 2026</h3><small>Bhopal NCOE</small></div>
+        <div class="kpi-row">
+          <div class="kpi-label">Mess</div><div class="kpi-target">Due 5th</div>
+          <div class="kpi-actual text-green">Submitted 3 Jul</div>
+          <div class="kpi-status"><span class="badge badge-green">Signed off</span></div>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-label">Hostel</div><div class="kpi-target">Due 5th</div>
+          <div class="kpi-actual" style="color:var(--amber)">Draft</div>
+          <div class="kpi-status"><span class="badge badge-amber">Pending</span></div>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-label">Training</div><div class="kpi-target">Auto (AMS)</div>
+          <div class="kpi-actual text-green">Synced daily</div>
+          <div class="kpi-status"><span class="badge badge-green">Auto</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-alerts">
+      <div class="section-hdr">
+        <h3>Active Alerts</h3>
+        <small>5 issues require attention</small>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h4 style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:10px;letter-spacing:1px;text-transform:uppercase;">🔴 Critical</h4>
+          <div class="alert-item alert-red">
+            <div class="alert-icon">🏠</div>
+            <div class="alert-text">
+              <strong>Hostel condition score below threshold — Imphal NCOE</strong>
+              <span>Score: 52/100 (Target: 80+). 14 maintenance issues unresolved for 7+ days.</span>
+            </div>
+          </div>
+          <div class="alert-item alert-red">
+            <div class="alert-icon">💰</div>
+            <div class="alert-text">
+              <strong>Finance documentation rate at 58% — Imphal NCOE</strong>
+              <span>23 procurement files incomplete. CAG audit risk. Escalate to Regional Director.</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h4 style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:10px;letter-spacing:1px;text-transform:uppercase;">🟡 Needs Attention</h4>
+          <div class="alert-item alert-amber">
+            <div class="alert-icon">🍽️</div>
+            <div class="alert-text">
+              <strong>Mess diet adherence at 64% — Bhopal NCOE</strong>
+              <span>Nutritionist prescription not being followed for 36% of meals. Impact on athlete recovery.</span>
+            </div>
+          </div>
+          <div class="alert-item alert-amber">
+            <div class="alert-icon">📋</div>
+            <div class="alert-text">
+              <strong>Admin vacancy filling time: 118 days — Bhopal NCOE</strong>
+              <span>3 coaching posts unfilled. Target: 90 days. Approval pending at HQ level.</span>
+            </div>
+          </div>
+          <div class="alert-item alert-amber">
+            <div class="alert-icon">💻</div>
+            <div class="alert-text">
+              <strong>AMS usage at 48% — Gandhinagar NCOE (Admin staff)</strong>
+              <span>Coaching staff at 91%. Admin and support staff not logging. Training session needed.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="section-hdr"><h3>Alert History</h3><small>Last 30 days</small></div>
+        <div class="chart-wrap"><canvas id="alertHistoryChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: TIMELINE
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-timeline">
+      <div class="grid-3" style="margin-bottom:20px">
+        <div class="card" style="border-top:3px solid var(--navy)">
+          <div class="card-title">Phase 1: Foundation</div>
+          <div class="card-value" style="font-size:20px;margin-top:4px;">Months 1–3</div>
+          <div class="card-sub mt-4">Diagnostic · Baseline · Design</div>
+          <div class="card-delta delta-up mt-8">✓ Completed</div>
+        </div>
+        <div class="card" style="border-top:3px solid var(--gold)">
+          <div class="card-title">Phase 2: Pilot</div>
+          <div class="card-value" style="font-size:20px;margin-top:4px;">Months 4–9</div>
+          <div class="card-sub mt-4">3 NCOEs · Live Dashboard</div>
+          <div class="card-delta delta-up mt-8" style="background:#FEF3C7;color:#92400E;">⬤ In Progress — Month 6</div>
+        </div>
+        <div class="card" style="border-top:3px solid var(--silver)">
+          <div class="card-title">Phase 3: National Rollout</div>
+          <div class="card-value" style="font-size:20px;margin-top:4px;">Months 10–18</div>
+          <div class="card-sub mt-4">All 23 NCOEs · Full System</div>
+          <div class="card-delta mt-8" style="background:var(--off-white);color:var(--silver);">○ Upcoming</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-hdr"><h3>Milestone Tracker</h3><small>Current Phase 2</small></div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--green-light)"></div>
+          <div class="tl-label">Stakeholder diagnostic interviews completed (3 NCOEs)</div>
+          <div class="tl-date">Apr 2026</div>
+          <div class="tl-owner">QCI PPID Team</div>
+          <span class="badge badge-green">Done</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--green-light)"></div>
+          <div class="tl-label">KPI calibration workshops with all functional heads</div>
+          <div class="tl-date">May 2026</div>
+          <div class="tl-owner">PM Lead + SAI</div>
+          <span class="badge badge-green">Done</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--green-light)"></div>
+          <div class="tl-label">Baseline data collection finalised</div>
+          <div class="tl-date">May 2026</div>
+          <div class="tl-owner">Data Lead</div>
+          <span class="badge badge-green">Done</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--gold)"></div>
+          <div class="tl-label">Dashboard deployed — Gandhinagar, Bhopal, Imphal</div>
+          <div class="tl-date">Jun 2026</div>
+          <div class="tl-owner">Platform Lead</div>
+          <span class="badge badge-green">Done</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--gold)"></div>
+          <div class="tl-label">First monthly KPI review cycle with SAI leadership</div>
+          <div class="tl-date">Jul 2026</div>
+          <div class="tl-owner">Project Director</div>
+          <span class="badge badge-amber">In Progress</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--border)"></div>
+          <div class="tl-label">AMS full integration — all coaching staff onboarded</div>
+          <div class="tl-date">Aug 2026</div>
+          <div class="tl-owner">IT + Coaching</div>
+          <span class="badge badge-amber">Upcoming</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--border)"></div>
+          <div class="tl-label">Pilot evaluation report — go/no-go for national rollout</div>
+          <div class="tl-date">Sep 2026</div>
+          <div class="tl-owner">QCI + SAI DG</div>
+          <span class="badge badge-amber">Upcoming</span>
+        </div>
+        <div class="tl-row">
+          <div class="tl-dot" style="background:var(--border)"></div>
+          <div class="tl-label">National rollout — all 23 NCOEs onboarded</div>
+          <div class="tl-date">Oct 2026</div>
+          <div class="tl-owner">Full Team</div>
+          <span class="badge" style="background:var(--off-white);color:var(--silver);">Planned</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         VIEW: REPORTS
+    ══════════════════════════════════════════ -->
+    <div class="view" id="view-reports">
+      <div class="section-hdr">
+        <h3>Reports & Exports</h3>
+        <button class="btn btn-gold">+ Generate Report</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="card" style="cursor:pointer">
+          <div style="font-size:28px;margin-bottom:10px;">📊</div>
+          <div class="fn-name">Q3 2026 Leadership Report</div>
+          <div class="card-sub mt-4">All KPIs · 3 NCOEs · July 2026</div>
+          <div class="mt-8"><span class="badge badge-green">Ready</span></div>
+          <button class="btn btn-outline mt-16" style="width:100%;margin-top:14px;">Download PDF</button>
+        </div>
+        <div class="card" style="cursor:pointer">
+          <div style="font-size:28px;margin-bottom:10px;">🔍</div>
+          <div class="fn-name">CAG Compliance Summary</div>
+          <div class="card-sub mt-4">Finance & Admin KPIs · Audit-ready format</div>
+          <div class="mt-8"><span class="badge badge-amber">Generating</span></div>
+          <button class="btn btn-outline mt-16" style="width:100%;margin-top:14px;">Preview Draft</button>
+        </div>
+        <div class="card" style="cursor:pointer">
+          <div style="font-size:28px;margin-bottom:10px;">🏅</div>
+          <div class="fn-name">2036 Readiness Index</div>
+          <div class="card-sub mt-4">Athlete progression vs medal targets</div>
+          <div class="mt-8"><span class="badge badge-green">Ready</span></div>
+          <button class="btn btn-outline mt-16" style="width:100%;margin-top:14px;">Download PDF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-hdr"><h3>Scheduled Reports</h3></div>
+        <div class="kpi-row">
+          <div class="kpi-label">Weekly Operations Digest</div>
+          <div class="kpi-target">Every Monday 8am</div>
+          <div class="kpi-actual text-green">Active</div>
+          <div class="kpi-status"><span class="badge badge-green">Auto</span></div>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-label">Monthly Leadership KPI Review</div>
+          <div class="kpi-target">1st of each month</div>
+          <div class="kpi-actual text-green">Active</div>
+          <div class="kpi-status"><span class="badge badge-green">Auto</span></div>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi-label">Quarterly Ministry Report (MYAS)</div>
+          <div class="kpi-target">End of each quarter</div>
+          <div class="kpi-actual text-green">Active</div>
+          <div class="kpi-status"><span class="badge badge-green">Auto</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<script>
+// ══════════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════════
+const centreData = {
+  Gandhinagar: {
+    state: "Gujarat", athletes: 124, overallScore: 84,
+    status: "green", sports: ["Athletics", "Wrestling", "Badminton"],
+    functions: {
+      "Training":       { score: 84, icon: "🏋️", color: "green" },
+      "Sports Science": { score: 79, icon: "🔬", color: "green" },
+      "Hostel":         { score: 88, icon: "🛏️", color: "green" },
+      "Mess":           { score: 91, icon: "🍽️", color: "green" },
+      "Admin":          { score: 71, icon: "📋", color: "amber" },
+      "Finance":        { score: 82, icon: "💰", color: "green" },
+      "IT":             { score: 74, icon: "💻", color: "amber" },
+      "Legal":          { score: 90, icon: "⚖️", color: "green" },
+    }
+  },
+  Bhopal: {
+    state: "Madhya Pradesh", athletes: 218, overallScore: 72,
+    status: "amber", sports: ["Boxing", "Shooting", "Weightlifting", "Athletics"],
+    functions: {
+      "Training":       { score: 79, icon: "🏋️", color: "green" },
+      "Sports Science": { score: 66, icon: "🔬", color: "amber" },
+      "Hostel":         { score: 68, icon: "🛏️", color: "amber" },
+      "Mess":           { score: 64, icon: "🍽️", color: "amber" },
+      "Admin":          { score: 80, icon: "📋", color: "green" },
+      "Finance":        { score: 69, icon: "💰", color: "amber" },
+      "IT":             { score: 71, icon: "💻", color: "amber" },
+      "Legal":          { score: 83, icon: "⚖️", color: "green" },
+    }
+  },
+  Imphal: {
+    state: "Manipur", athletes: 97, overallScore: 68,
+    status: "amber", sports: ["Boxing", "Judo", "Wushu"],
+    functions: {
+      "Training":       { score: 81, icon: "🏋️", color: "green" },
+      "Sports Science": { score: 74, icon: "🔬", color: "amber" },
+      "Hostel":         { score: 52, icon: "🛏️", color: "red" },
+      "Mess":           { score: 85, icon: "🍽️", color: "green" },
+      "Admin":          { score: 73, icon: "📋", color: "amber" },
+      "Finance":        { score: 58, icon: "💰", color: "red" },
+      "IT":             { score: 66, icon: "💻", color: "amber" },
+      "Legal":          { score: 77, icon: "⚖️", color: "green" },
+    }
+  }
+};
+
+const functionKPIs = {
+  "Training": [
+    { label: "Athlete progression rate (improving PB quarterly)", target: "70%", actual: "68%", status: "amber" },
+    { label: "Coaching session adherence", target: "90%", actual: "87%", status: "amber" },
+    { label: "International benchmark gap (athletes within 15% of world standard)", target: "30%", actual: "24%", status: "amber" },
+    { label: "Competition exposure (intl events per elite athlete/year)", target: "Min. 6", actual: "5.2", status: "amber" },
+    { label: "Talent conversion rate (STC → NCOE)", target: "25%", actual: "19%", status: "amber" },
+    { label: "Training days lost to injury", target: "< 10%", actual: "7.4%", status: "green" },
+    { label: "Foreign coach session documentation", target: "100%", actual: "100%", status: "green" },
+  ],
+  "Sports Science": [
+    { label: "Sports science staff-to-athlete ratio", target: "1 : 15", actual: "1 : 22", status: "red" },
+    { label: "Monthly health screening coverage", target: "100%", actual: "91%", status: "amber" },
+    { label: "Return-to-play time (minor injuries)", target: "≤ 14 days", actual: "11 days", status: "green" },
+    { label: "Sports psychology session coverage", target: "80%", actual: "62%", status: "amber" },
+    { label: "Research insights shared with coaches (per quarter)", target: "Min. 4", actual: "3", status: "amber" },
+    { label: "Nutrition plan compliance (linked to Mess KPIs)", target: "90%", actual: "88%", status: "green" },
+  ],
+  "Hostel": [
+    { label: "Facility condition score (monthly inspection /100)", target: "> 80", actual: "88", status: "green" },
+    { label: "Maintenance issue resolution time", target: "≤ 48 hrs", actual: "31 hrs", status: "green" },
+    { label: "Athlete satisfaction score (/5)", target: "> 4.0", actual: "4.3", status: "green" },
+    { label: "Bed occupancy rate", target: "> 85%", actual: "91%", status: "green" },
+    { label: "Safety incidents in quarter", target: "0", actual: "0", status: "green" },
+    { label: "Preventive maintenance compliance", target: "95%", actual: "89%", status: "amber" },
+  ],
+  "Mess": [
+    { label: "Diet plan adherence (nutritionist-prescribed meals)", target: "90%", actual: "91%", status: "green" },
+    { label: "Food safety audit score (/100)", target: "> 85", actual: "88", status: "green" },
+    { label: "Athlete satisfaction score (/5)", target: "> 4.0", actual: "4.4", status: "green" },
+    { label: "Special dietary requirement fulfilment", target: "100%", actual: "100%", status: "green" },
+    { label: "Food wastage rate", target: "< 15%", actual: "11%", status: "green" },
+    { label: "FSSAI non-compliances in annual audit", target: "0", actual: "0", status: "green" },
+  ],
+  "Admin": [
+    { label: "Procurement documentation rate", target: "100%", actual: "87%", status: "amber" },
+    { label: "Vacancy filling time (coaching posts)", target: "≤ 90 days", actual: "94 days", status: "amber" },
+    { label: "HR grievance resolution (within 30 days)", target: "90%", actual: "92%", status: "green" },
+    { label: "File movement turnaround time", target: "≤ 7 working days", actual: "6.2 days", status: "green" },
+    { label: "Sanctioned strength filled", target: "> 80%", actual: "76%", status: "amber" },
+    { label: "Asset used for mandated purpose only", target: "100%", actual: "100%", status: "green" },
+    { label: "Statutory compliance calendar adherence", target: "100%", actual: "96%", status: "amber" },
+  ],
+  "Finance": [
+    { label: "Budget utilisation rate", target: "> 85%", actual: "82%", status: "amber" },
+    { label: "Athlete-directed spend ratio", target: "> 65%", actual: "68%", status: "green" },
+    { label: "Audit observation closure rate (6 months)", target: "90%", actual: "88%", status: "amber" },
+    { label: "Financial reporting submitted on time", target: "100%", actual: "100%", status: "green" },
+    { label: "Projects completed within sanctioned cost", target: "> 80%", actual: "84%", status: "green" },
+    { label: "Unspent funds returned to treasury", target: "↓ 20% YoY", actual: "↓ 28%", status: "green" },
+    { label: "Completed projects with full documentation", target: "100%", actual: "91%", status: "amber" },
+  ],
+  "IT": [
+    { label: "AMS active usage (coaches logging weekly)", target: "80%", actual: "72%", status: "amber" },
+    { label: "System uptime across centre", target: "> 99%", actual: "99.4%", status: "green" },
+    { label: "Athlete data completeness in AMS", target: "90%", actual: "83%", status: "amber" },
+    { label: "IT support tickets resolved in 24 hrs", target: "90%", actual: "91%", status: "green" },
+    { label: "Staff trained on AMS (digital literacy)", target: "100% by M6", actual: "74%", status: "amber" },
+    { label: "Security patch compliance", target: "100%", actual: "100%", status: "green" },
+  ],
+  "Legal": [
+    { label: "Active MOUs with complete documentation", target: "100%", actual: "100%", status: "green" },
+    { label: "MOUs reviewed before expiry", target: "100%", actual: "100%", status: "green" },
+    { label: "RTI responses within 30-day statutory limit", target: "100%", actual: "97%", status: "amber" },
+    { label: "Legal notice response time", target: "≤ 15 days", actual: "11 days", status: "green" },
+    { label: "Procurement contracts reviewed by legal pre-signing", target: "100%", actual: "100%", status: "green" },
+  ],
+};
+
+const athletes = [
+  { name: "Ravi Kumar", initials: "RK", sport: "Wrestling (65kg)", centre: "Gandhinagar", color: "#0B1F4B",
+    pb: "2:14", rank: "14th World", progression: "+8%", sciScore: "91%", nutrition: "95%", injury: "Fit" },
+  { name: "Priya Mohan", initials: "PM", sport: "Athletics (800m)", centre: "Gandhinagar", color: "#1A7A4A",
+    pb: "2:01.4", rank: "22nd World", progression: "+4%", sciScore: "88%", nutrition: "89%", injury: "Fit" },
+  { name: "Amit Singh", initials: "AS", sport: "Boxing (75kg)", centre: "Bhopal", color: "#C9A84C",
+    pb: "—", rank: "8th Asia", progression: "+11%", sciScore: "74%", nutrition: "68%", injury: "Minor (knee)" },
+  { name: "Lourembam Devi", initials: "LD", sport: "Judo (63kg)", centre: "Imphal", color: "#1A3A7A",
+    pb: "—", rank: "6th Asia", progression: "+15%", sciScore: "82%", nutrition: "91%", injury: "Fit" },
+  { name: "Suresh Rao", initials: "SR", sport: "Shooting (10m AR)", centre: "Bhopal", color: "#C0392B",
+    pb: "632.5", rank: "19th World", progression: "+3%", sciScore: "79%", nutrition: "84%", injury: "Fit" },
+  { name: "Nisha Patel", initials: "NP", sport: "Badminton (Women's)", centre: "Gandhinagar", color: "#028090",
+    pb: "—", rank: "31st World", progression: "+7%", sciScore: "85%", nutrition: "92%", injury: "Fit" },
+];
+
+// ══════════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════════
+const viewTitles = {
+  national: ["National Overview", "SAI PMS · Dashboard"],
+  centres: ["Centres", "SAI PMS · Centre Detail"],
+  athletes: ["Athlete Tracker", "SAI PMS · Athletes"],
+  functions: ["Function KPIs", "SAI PMS · Functions"],
+  entry: ["Data Entry", "SAI PMS · Capture"],
+  alerts: ["Alerts", "SAI PMS · Alerts"],
+  timeline: ["Implementation Timeline", "SAI PMS · Planning"],
+  reports: ["Reports", "SAI PMS · Reports"],
+};
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + id + "'")) n.classList.add('active');
+  });
+  const [title, bc] = viewTitles[id] || [id, 'SAI PMS'];
+  document.getElementById('page-title').textContent = title;
+  document.getElementById('breadcrumb').textContent = bc;
+
+  if (id === 'centres') renderCentreDetail('Gandhinagar');
+  if (id === 'functions') renderFnCards('Gandhinagar');
+  if (id === 'athletes') renderAthletes();
+}
+
+function drillCentre(name) {
+  showView('centres');
+  // Highlight correct chip
+  document.querySelectorAll('#view-centres .filter-chip').forEach(c => {
+    c.classList.toggle('active', c.textContent === name);
+  });
+  renderCentreDetail(name);
+}
+
+function selectCentre(el, name) {
+  document.querySelectorAll('#view-centres .filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderCentreDetail(name);
+}
+
+// ══════════════════════════════════════════════════
+//  CENTRE DETAIL
+// ══════════════════════════════════════════════════
+function scoreColor(s) {
+  if (s >= 80) return 'var(--green)';
+  if (s >= 65) return 'var(--amber)';
+  return 'var(--red)';
+}
+
+function renderCentreDetail(name) {
+  const d = centreData[name];
+  const container = document.getElementById('centre-detail');
+  const statusBadge = d.status === 'green' ? '<span class="badge badge-green">● On Track</span>'
+    : d.status === 'amber' ? '<span class="badge badge-amber">◐ Needs Attention</span>'
+    : '<span class="badge badge-red">● At Risk</span>';
+
+  // Function grid
+  const fnCards = Object.entries(d.functions).map(([fn, data]) => {
+    const cls = data.color === 'green' ? 'fn-score-green' : data.color === 'amber' ? 'fn-score-amber' : 'fn-score-red';
+    return `<div class="fn-card" onclick="showFnKPIs('${fn}')">
+      <div class="fn-icon">${data.icon}</div>
+      <div class="fn-name">${fn}</div>
+      <div class="fn-score ${cls}">${data.score}<span style="font-size:14px;opacity:.6">%</span></div>
+      <div class="fn-label">Score</div>
+    </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div>
+          <div style="font-size:20px;font-weight:700;color:var(--navy)">${name} NCOE</div>
+          <div style="font-size:12px;color:var(--silver)">${d.state} · ${d.athletes} athletes · ${d.sports.join(', ')}</div>
+        </div>
+        <div style="text-align:right">
+          ${statusBadge}
+          <div style="font-size:36px;font-weight:700;color:${scoreColor(d.overallScore)};margin-top:4px">${d.overallScore}<span style="font-size:16px;opacity:.6">%</span></div>
+          <div style="font-size:11px;color:var(--silver)">Overall score</div>
+        </div>
+      </div>
+      <div class="fn-grid">${fnCards}</div>
+    </div>
+    <div class="card" id="centre-fn-kpi">
+      <div style="padding:20px;text-align:center;color:var(--silver);font-size:13px">Click a function card to view its KPIs</div>
+    </div>
+  `;
+}
+
+function showFnKPIs(fn) {
+  const kpis = functionKPIs[fn] || [];
+  document.querySelectorAll('.fn-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.fn-card').forEach(c => {
+    if (c.querySelector('.fn-name') && c.querySelector('.fn-name').textContent === fn) c.classList.add('selected');
+  });
+
+  const rows = kpis.map(k => {
+    const sc = k.status === 'green' ? 'badge-green' : k.status === 'amber' ? 'badge-amber' : 'badge-red';
+    const dot = k.status === 'green' ? 'rag-g' : k.status === 'amber' ? 'rag-a' : 'rag-r';
+    return `<div class="kpi-row">
+      <div class="kpi-label"><span class="rag-dot ${dot}" style="margin-right:8px"></span>${k.label}</div>
+      <div class="kpi-target">${k.target}</div>
+      <div class="kpi-actual" style="color:${k.status==='green'?'var(--green)':k.status==='amber'?'var(--amber)':'var(--red)'}">${k.actual}</div>
+      <div class="kpi-status"><span class="badge ${sc}">${k.status==='green'?'On Track':k.status==='amber'?'Review':'At Risk'}</span></div>
+    </div>`;
+  }).join('');
+
+  const target = document.getElementById('centre-fn-kpi') || document.getElementById('fn-detail');
+  if (target) {
+    target.innerHTML = `<div class="section-hdr"><h3>${fn} — KPI Detail</h3><small>${kpis.length} indicators tracked</small></div>${rows}`;
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  FUNCTION KPI VIEW
+// ══════════════════════════════════════════════════
+function renderFnCards(centre) {
+  const d = centreData[centre];
+  const container = document.getElementById('fn-cards');
+  container.innerHTML = Object.entries(d.functions).map(([fn, data]) => {
+    const cls = data.color === 'green' ? 'fn-score-green' : data.color === 'amber' ? 'fn-score-amber' : 'fn-score-red';
+    return `<div class="fn-card" onclick="selectFn('${fn}',this)">
+      <div class="fn-icon">${data.icon}</div>
+      <div class="fn-name">${fn}</div>
+      <div class="fn-score ${cls}">${data.score}<span style="font-size:13px;opacity:.6">%</span></div>
+      <div class="fn-label">Q3 Score</div>
+    </div>`;
+  }).join('');
+}
+
+function selectFn(fn, el) {
+  document.querySelectorAll('#fn-cards .fn-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  const kpis = functionKPIs[fn] || [];
+  document.getElementById('fn-detail-title').textContent = fn + ' — KPI Detail';
+  const rows = kpis.map(k => {
+    const sc = k.status === 'green' ? 'badge-green' : k.status === 'amber' ? 'badge-amber' : 'badge-red';
+    const dot = k.status === 'green' ? 'rag-g' : k.status === 'amber' ? 'rag-a' : 'rag-r';
+    return `<div class="kpi-row">
+      <div class="kpi-label"><span class="rag-dot ${dot}" style="margin-right:8px"></span>${k.label}</div>
+      <div class="kpi-target">${k.target}</div>
+      <div class="kpi-actual" style="color:${k.status==='green'?'var(--green)':k.status==='amber'?'var(--amber)':'var(--red)'}">${k.actual}</div>
+      <div class="kpi-status"><span class="badge ${sc}">${k.status==='green'?'On Track':k.status==='amber'?'Review':'At Risk'}</span></div>
+    </div>`;
+  }).join('');
+  document.getElementById('fn-kpi-list').innerHTML = rows;
+}
+
+// ══════════════════════════════════════════════════
+//  ATHLETE VIEW
+// ══════════════════════════════════════════════════
+function renderAthletes() {
+  const grid = document.getElementById('athlete-grid');
+  grid.innerHTML = athletes.map(a => `
+    <div class="athlete-card">
+      <div class="athlete-header">
+        <div class="athlete-avatar" style="background:${a.color}">${a.initials}</div>
+        <div>
+          <div class="athlete-name">${a.name}</div>
+          <div class="athlete-sport">${a.sport} · ${a.centre}</div>
+        </div>
+      </div>
+      <div class="athlete-stats">
+        <div class="athlete-stat-box">
+          <div class="athlete-stat-val" style="color:var(--green)">${a.progression}</div>
+          <div class="athlete-stat-lbl">Progression</div>
+        </div>
+        <div class="athlete-stat-box">
+          <div class="athlete-stat-val">${a.rank}</div>
+          <div class="athlete-stat-lbl">Current Rank</div>
+        </div>
+        <div class="athlete-stat-box">
+          <div class="athlete-stat-val">${a.sciScore}</div>
+          <div class="athlete-stat-lbl">Sci. Support</div>
+        </div>
+        <div class="athlete-stat-box">
+          <div class="athlete-stat-val" style="color:${a.injury==='Fit'?'var(--green)':'var(--amber)'}">${a.injury}</div>
+          <div class="athlete-stat-lbl">Status</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════════════════════
+function initCharts() {
+  // Progression chart
+  new Chart(document.getElementById('progressionChart'), {
+    type: 'line',
+    data: {
+      labels: ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026'],
+      datasets: [{
+        label: 'Athletes improving PB',
+        data: [38, 42, 47, 52, 58, 62, 68],
+        borderColor: '#1A7A4A',
+        backgroundColor: 'rgba(26,122,74,0.08)',
+        tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#1A7A4A',
+      },{
+        label: 'Target',
+        data: [70, 70, 70, 70, 70, 70, 70],
+        borderColor: '#C9A84C',
+        borderDash: [6,4],
+        tension: 0, fill: false, pointRadius: 0,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: {
+        y: { min: 20, max: 80, ticks: { font: { size: 10 } }, grid: { color: '#E2E8F0' } },
+        x: { ticks: { font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Budget chart
+  new Chart(document.getElementById('budgetChart'), {
+    type: 'bar',
+    data: {
+      labels: ['FY22–23\n(Pre-PMS)', 'FY23–24', 'FY24–25', 'FY25–26', 'FY26–27\n(Q3)'],
+      datasets: [{
+        label: 'Total Budget Utilised %',
+        data: [40, 52, 61, 70, 74],
+        backgroundColor: 'rgba(11,31,75,0.7)',
+        borderRadius: 5,
+      },{
+        label: 'Athlete-Directed %',
+        data: [31, 41, 52, 63, 68],
+        backgroundColor: 'rgba(201,168,76,0.8)',
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: {
+        y: { max: 100, ticks: { font: { size: 10 } }, grid: { color: '#E2E8F0' } },
+        x: { ticks: { font: { size: 9 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Alert history chart
+  new Chart(document.getElementById('alertHistoryChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Wk 1 Jun', 'Wk 2 Jun', 'Wk 3 Jun', 'Wk 4 Jun', 'Wk 1 Jul', 'Wk 2 Jul'],
+      datasets: [
+        { label: 'Critical', data: [5, 4, 4, 3, 3, 2], backgroundColor: 'rgba(192,57,43,0.75)', borderRadius: 4 },
+        { label: 'Attention', data: [9, 8, 7, 7, 6, 5], backgroundColor: 'rgba(217,119,6,0.6)', borderRadius: 4 },
+        { label: 'Resolved', data: [3, 5, 4, 6, 4, 5], backgroundColor: 'rgba(26,122,74,0.6)', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+      scales: {
+        y: { ticks: { font: { size: 10 } }, grid: { color: '#E2E8F0' } },
+        x: { ticks: { font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════
+//  DATA ENTRY (v2) — the "capture" half of the platform
+// ══════════════════════════════════════════════════
+const amsSourced = {
+  "Training": ["Athlete progression rate (improving PB quarterly)", "Coaching session adherence", "Talent conversion rate (STC → NCOE)"],
+  "Sports Science": ["Monthly health screening coverage", "Return-to-play time (minor injuries)"],
+  "Mess": ["Diet plan adherence (nutritionist-prescribed meals)"],
+  "IT": ["AMS active usage (coaches logging weekly)", "System uptime across centre", "Athlete data completeness in AMS"],
+  "Finance": [], "Hostel": [], "Admin": [], "Legal": []
+};
+
+function renderEntry() {
+  const fn = document.getElementById('de-fn').value;
+  const kpis = functionKPIs[fn] || [];
+  const auto = amsSourced[fn] || [];
+  document.getElementById('de-rows').innerHTML = kpis.map(k => {
+    const isAuto = auto.includes(k.label);
+    return `<div class="de-row">
+      <div>${k.label}</div>
+      <div style="color:var(--silver)">${k.target}</div>
+      <div><input class="de-input" value="${k.actual}" ${isAuto ? 'readonly' : ''}></div>
+      <div>${isAuto ? '<span class="ams-tag">AMS · AUTO</span>' : '<span style="font-size:11px;color:var(--silver)">Manual</span>'}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  ROLE SWITCHING (v2) — function heads own their data first
+// ══════════════════════════════════════════════════
+function switchRole(role) {
+  const chip = document.querySelector('.user-name');
+  const avatar = document.querySelector('.user-avatar');
+  document.body.classList.toggle('role-fn', role === 'fn');
+  if (role === 'fn') {
+    chip.textContent = 'Mess In-charge · Bhopal';
+    avatar.textContent = 'MI';
+    document.getElementById('de-centre').value = 'Bhopal NCOE';
+    document.getElementById('de-fn').value = 'Mess';
+    showView('entry');
+    renderEntry();
+    toast('Function view: you see and enter your own data first');
+  } else if (role === 'ch') {
+    chip.textContent = 'Centre Head · Bhopal';
+    avatar.textContent = 'CH';
+    drillCentre('Bhopal');
+    toast('Centre view: all functions at Bhopal NCOE');
+  } else {
+    chip.textContent = 'DG · SAI';
+    avatar.textContent = 'DG';
+    showView('national');
+    toast('Leadership view: aggregated scores across centres');
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  QUARTER SWITCHING (v2)
+// ══════════════════════════════════════════════════
+const quarterCards = {
+  'Q3 2026 (Current)': [['68','↑ +6% vs Q2'], ['74','↑ +34% vs FY22–23'], ['19','↑ +7% vs baseline 12%'], ['72','↑ First quarter tracked']],
+  'Q2 2026': [['62','↑ +4% vs Q1'], ['61','↑ +21% vs FY22–23'], ['16','↑ +4% vs baseline 12%'], ['58','Baseline quarter']],
+  'Q1 2026': [['58','Baseline'], ['52','Baseline'], ['12','Baseline (CAG figure)'], ['—','AMS audit underway']],
+};
+
+function switchQuarter(q) {
+  const data = quarterCards[q];
+  if (!data) return;
+  document.querySelectorAll('#view-national .grid-4 .card').forEach((card, i) => {
+    const [val, delta] = data[i];
+    card.querySelector('.card-value').innerHTML = val + (val === '—' ? '' : '<span style="font-size:18px;color:var(--silver);">%</span>');
+    card.querySelector('.card-delta').textContent = delta;
+  });
+  toast('Loaded ' + q.replace(' (Current)', '') + ' data');
+}
+
+// ══════════════════════════════════════════════════
+//  TOAST (v2)
+// ══════════════════════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ══════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  initCharts();
+  renderAthletes();
+  renderEntry();
+});
+</script>
+</body>
+</html>
